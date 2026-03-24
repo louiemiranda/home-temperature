@@ -1,0 +1,6 @@
+.DS_Store
+.pio/
+.vscode/
+
+# Local Wi-Fi and pairing secrets
+src/secrets.h
