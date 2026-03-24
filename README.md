@@ -13,16 +13,28 @@ An ESP32-based home temperature monitor that reads DHT11 sensor data, publishes 
 ## Hardware
 
 - ESP32 dev board (tested with `esp32dev` profile)
-- DHT11 temperature sensor
-- 10k pull-up resistor (between DHT11 VCC and DATA)
+- DHT11 temperature/humidity module (3-pin)
+- 10k pull-up resistor (needed for bare 4-pin DHT11; many 3-pin modules already include it)
 - Optional LED + 220R to 1k resistor (for diagnostic blink output)
 - Jumper wires + USB cable
 
+If using a bare 4-pin DHT11 sensor instead of a module, add a 10k pull-up resistor between VCC and DATA.
+
 ## Wiring (DHT11 -> ESP32)
+
+For a 3-pin DHT11 module:
 
 - `VCC` -> `3V3`
 - `GND` -> `GND`
 - `DATA` -> your configured `DHT_PIN` in `src/secrets.h`
+
+If using a bare 4-pin DHT11 sensor instead of a module:
+
+- `Pin 1 (VCC)` -> `3V3`
+- `Pin 2 (DATA)` -> your configured `DHT_PIN`
+- `Pin 3` -> not connected
+- `Pin 4 (GND)` -> `GND`
+- Add a `10k` pull-up resistor between `VCC` and `DATA`
 
 Optional LED diagnostics:
 
@@ -39,8 +51,8 @@ Both `DHT_PIN` and `LIGHT_PIN` are configurable in `src/secrets.h`.
 ├── platformio.ini
 ├── README.md
 └── src
-	 ├── main.cpp
-	 └── secrets.example.h
+   ├── main.cpp
+   └── secrets.example.h
 ```
 
 ## Setup
@@ -74,10 +86,10 @@ Both `DHT_PIN` and `LIGHT_PIN` are configurable in `src/secrets.h`.
 
 7. Confirm runtime diagnostics:
     - On successful reads, serial logs show: `[YYYY-MM-DD HH:MM:SS UTC] Temperature read OK: XX.XX C`
-    - On read failures, serial logs identify the DHT pin and suggest wiring checks.
-    - LED diagnostic behavior:
-       - Fast blink: sensor read failing
-       - Slow blink: sensor reads succeeding
+   - On read failures, serial logs identify the DHT pin and suggest wiring checks.
+   - LED diagnostic behavior:
+      - Fast blink: sensor read failing
+      - Slow blink: sensor reads succeeding
 
 ## Build Notes
 
