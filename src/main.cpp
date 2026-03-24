@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include <DHTesp.h>
 #include <HomeSpan.h>
+#include <WiFi.h>
+#include <time.h>
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -10,8 +12,15 @@
 
 namespace {
 constexpr unsigned long READ_INTERVAL_MS = 15000;
+constexpr unsigned long LED_BLINK_OK_MS = 1000;
+constexpr unsigned long LED_BLINK_ERROR_MS = 200;
 constexpr float MIN_VALID_TEMP_C = -40.0f;
 constexpr float MAX_VALID_TEMP_C = 125.0f;
+constexpr time_t MIN_VALID_EPOCH = 1700000000;
+constexpr const char* PRIMARY_NTP_SERVER = "pool.ntp.org";
+constexpr const char* SECONDARY_NTP_SERVER = "time.nist.gov";
+
+bool timeSyncStarted = false;
 
 bool sanitizePairingCode(const char* rawCode, char* sanitizedCode, size_t sanitizedSize) {
   size_t digitCount = 0;
@@ -30,6 +39,33 @@ bool sanitizePairingCode(const char* rawCode, char* sanitizedCode, size_t saniti
 
   sanitizedCode[digitCount] = '\0';
   return digitCount == 8;
+}
+
+bool hasValidTime() {
+  time_t now = time(nullptr);
+  return now >= MIN_VALID_EPOCH;
+}
+
+void ensureTimeSyncStarted() {
+  if (timeSyncStarted || WiFi.status() != WL_CONNECTED) {
+    return;
+  }
+
+  configTime(0, 0, PRIMARY_NTP_SERVER, SECONDARY_NTP_SERVER);
+  timeSyncStarted = true;
+  Serial.println("Wi-Fi connected. Started NTP time sync (UTC).");
+}
+
+void buildTimestamp(char* buffer, size_t bufferSize) {
+  if (!hasValidTime()) {
+    snprintf(buffer, bufferSize, "uptime=%lus", millis() / 1000UL);
+    return;
+  }
+
+  time_t now = time(nullptr);
+  struct tm timeInfo;
+  gmtime_r(&now, &timeInfo);
+  strftime(buffer, bufferSize, "%Y-%m-%d %H:%M:%S UTC", &timeInfo);
 }
 }
 
@@ -51,6 +87,9 @@ class HomeKitTemperatureSensor : public Service::TemperatureSensor {
 DHTesp dht;
 HomeKitTemperatureSensor* temperatureService = nullptr;
 unsigned long lastReadAtMs = 0;
+unsigned long lastLedToggleAtMs = 0;
+bool ledIsOn = false;
+bool lastReadSucceeded = false;
 
 void setupAccessoryInformation() {
   new Service::AccessoryInformation();
@@ -65,6 +104,16 @@ void setupAccessoryInformation() {
 void setup() {
   Serial.begin(115200);
   delay(200);
+
+  Serial.printf("Config: DHT11 on GPIO %d\n", DHT_PIN);
+  Serial.printf("Config: LED diagnostic pin on GPIO %d\n", LIGHT_PIN);
+
+  pinMode(LIGHT_PIN, OUTPUT);
+  digitalWrite(LIGHT_PIN, LOW);
+
+  if (LIGHT_PIN == DHT_PIN) {
+    Serial.println("Warning: LIGHT_PIN and DHT_PIN are identical. Use different pins.");
+  }
 
   dht.setup(DHT_PIN, DHTesp::DHT11);
 
@@ -91,25 +140,51 @@ void setup() {
 
 void loop() {
   homeSpan.poll();
+  ensureTimeSyncStarted();
 
   const unsigned long now = millis();
+
+  const unsigned long blinkInterval = lastReadSucceeded ? LED_BLINK_OK_MS : LED_BLINK_ERROR_MS;
+  if (now - lastLedToggleAtMs >= blinkInterval) {
+    lastLedToggleAtMs = now;
+    ledIsOn = !ledIsOn;
+    digitalWrite(LIGHT_PIN, ledIsOn ? HIGH : LOW);
+  }
+
   if (now - lastReadAtMs < READ_INTERVAL_MS) {
     return;
   }
   lastReadAtMs = now;
 
+  // Core 3.x can reject digitalWrite on pins that are not explicitly OUTPUT.
+  // Prime the DHT line before each transaction so the library handshake succeeds.
+  pinMode(DHT_PIN, OUTPUT);
+  digitalWrite(DHT_PIN, HIGH);
+  delay(1);
+
   TempAndHumidity reading = dht.getTempAndHumidity();
 
-  if (isnan(reading.temperature)) {
-    Serial.println("Failed to read temperature from DHT sensor.");
+  if (isnan(reading.temperature) || isnan(reading.humidity)) {
+    delay(250);
+    reading = dht.getTempAndHumidity();
+  }
+
+  if (isnan(reading.temperature) || isnan(reading.humidity)) {
+    lastReadSucceeded = false;
+    Serial.printf("Failed to read DHT11 on GPIO %d. Check DATA wire and pull-up resistor.\n", DHT_PIN);
     return;
   }
 
   if (reading.temperature < MIN_VALID_TEMP_C || reading.temperature > MAX_VALID_TEMP_C) {
+    lastReadSucceeded = false;
     Serial.printf("Ignored out-of-range temperature reading: %.2f C\n", reading.temperature);
     return;
   }
 
+  lastReadSucceeded = true;
   temperatureService->updateTemperature(reading.temperature);
-  Serial.printf("Temperature: %.2f C\n", reading.temperature);
+
+  char timestamp[32];
+  buildTimestamp(timestamp, sizeof(timestamp));
+  Serial.printf("[%s] Temperature read OK: %.2f C\n", timestamp, reading.temperature);
 }

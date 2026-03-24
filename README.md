@@ -1,28 +1,35 @@
 # Home Temperature Monitor (ESP32 + HomeKit)
 
-An ESP32-based HomeKit temperature monitor for personal home tracking that is ready to publish on GitHub for community improvements.
+An ESP32-based home temperature monitor that reads DHT11 sensor data, publishes it to Apple HomeKit, and provides Wi-Fi provisioning plus serial diagnostics for troubleshooting. A future version may include optional Tuya integration.
 
 ## Features
 
 - Reads room temperature from a DHT11 sensor on ESP32.
 - Publishes the current temperature to Apple HomeKit.
-- Logs readings to serial monitor for quick debugging.
+- Logs timestamped temperature readings to serial monitor (UTC via NTP).
 - Provisions Wi-Fi on first boot via a captive setup portal — no hardcoded credentials needed.
+- Includes an optional LED diagnostic pin to quickly show sensor health.
 
 ## Hardware
 
 - ESP32 dev board (tested with `esp32dev` profile)
 - DHT11 temperature sensor
 - 10k pull-up resistor (between DHT11 VCC and DATA)
+- Optional LED + 220R to 1k resistor (for diagnostic blink output)
 - Jumper wires + USB cable
 
 ## Wiring (DHT11 -> ESP32)
 
 - `VCC` -> `3V3`
 - `GND` -> `GND`
-- `DATA` -> `GPIO 4` (default in code)
+- `DATA` -> your configured `DHT_PIN` in `src/secrets.h`
 
-You can change the data pin in `src/secrets.h`.
+Optional LED diagnostics:
+
+- `LIGHT_PIN` -> resistor -> LED anode (+)
+- LED cathode (-) -> `GND`
+
+Both `DHT_PIN` and `LIGHT_PIN` are configurable in `src/secrets.h`.
 
 ## Project Structure
 
@@ -45,7 +52,7 @@ You can change the data pin in `src/secrets.h`.
 	cp src/secrets.example.h src/secrets.h
 	```
 
-3. Edit `src/secrets.h` with your HomeKit setup code (and optionally the device name and DHT pin).
+3. Edit `src/secrets.h` with your HomeKit setup code and local pins (`DHT_PIN`, optional `LIGHT_PIN`).
 4. Build and flash:
 
    ```bash
@@ -64,6 +71,13 @@ You can change the data pin in `src/secrets.h`.
    ```bash
    pio device monitor
    ```
+
+7. Confirm runtime diagnostics:
+    - On successful reads, serial logs show: `[YYYY-MM-DD HH:MM:SS UTC] Temperature read OK: XX.XX C`
+    - On read failures, serial logs identify the DHT pin and suggest wiring checks.
+    - LED diagnostic behavior:
+       - Fast blink: sensor read failing
+       - Slow blink: sensor reads succeeding
 
 ## Build Notes
 

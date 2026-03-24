@@ -13,3 +13,6 @@
 
 // DHT11 data pin (GPIO).
 #define DHT_PIN 4
+
+// LED diagnostic pin (GPIO). Connect an LED with resistor to test board output.
+#define LIGHT_PIN 18
