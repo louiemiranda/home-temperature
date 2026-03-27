@@ -6,7 +6,8 @@
 // flash and reused on every subsequent boot.
 
 // HomeKit setup code can be 8 digits or the display form XXX-XX-XXX.
-#define HOMEKIT_SETUP_CODE "46637726"
+// Replace with your own code. Apple recommends avoiding simple sequences.
+#define HOMEKIT_SETUP_CODE "12345678"
 
 // Friendly name shown in HomeKit.
 #define HOMEKIT_DEVICE_NAME "Home Temperature"

@@ -90,6 +90,8 @@ unsigned long lastReadAtMs = 0;
 unsigned long lastLedToggleAtMs = 0;
 bool ledIsOn = false;
 bool lastReadSucceeded = false;
+bool lastReadStateKnown = false;
+bool previousReadSucceeded = false;
 
 void setupAccessoryInformation() {
   new Service::AccessoryInformation();
@@ -105,8 +107,9 @@ void setup() {
   Serial.begin(115200);
   delay(200);
 
-  Serial.printf("Config: DHT11 on GPIO %d\n", DHT_PIN);
+  Serial.printf("Config: DHT11 on GPIO %d (board label D4)\n", DHT_PIN);
   Serial.printf("Config: LED diagnostic pin on GPIO %d\n", LIGHT_PIN);
+  Serial.printf("Pin map: DHT DATA -> GPIO %d, LED -> GPIO %d\n", DHT_PIN, LIGHT_PIN);
 
   pinMode(LIGHT_PIN, OUTPUT);
   digitalWrite(LIGHT_PIN, LOW);
@@ -151,6 +154,16 @@ void loop() {
     digitalWrite(LIGHT_PIN, ledIsOn ? HIGH : LOW);
   }
 
+  if (!lastReadStateKnown || previousReadSucceeded != lastReadSucceeded) {
+    lastReadStateKnown = true;
+    previousReadSucceeded = lastReadSucceeded;
+    if (lastReadSucceeded) {
+      Serial.printf("LED mode on GPIO %d: slow blink (%lums) - sensor read OK\n", LIGHT_PIN, LED_BLINK_OK_MS);
+    } else {
+      Serial.printf("LED mode on GPIO %d: fast blink (%lums) - sensor read FAILED\n", LIGHT_PIN, LED_BLINK_ERROR_MS);
+    }
+  }
+
   if (now - lastReadAtMs < READ_INTERVAL_MS) {
     return;
   }
@@ -171,7 +184,7 @@ void loop() {
 
   if (isnan(reading.temperature) || isnan(reading.humidity)) {
     lastReadSucceeded = false;
-    Serial.printf("Failed to read DHT11 on GPIO %d. Check DATA wire and pull-up resistor.\n", DHT_PIN);
+    Serial.printf("Failed to read DHT11 on GPIO %d (D4). Check DATA wire and pull-up resistor.\n", DHT_PIN);
     return;
   }
 
@@ -186,5 +199,5 @@ void loop() {
 
   char timestamp[32];
   buildTimestamp(timestamp, sizeof(timestamp));
-  Serial.printf("[%s] Temperature read OK: %.2f C\n", timestamp, reading.temperature);
+  Serial.printf("[%s] Read OK: %.2f C, %.1f %%RH\n", timestamp, reading.temperature, reading.humidity);
 }

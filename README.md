@@ -1,6 +1,6 @@
 # Home Temperature Monitor (ESP32 + HomeKit)
 
-An ESP32-based home temperature monitor that reads DHT11 sensor data, publishes it to Apple HomeKit, and provides Wi-Fi provisioning plus serial diagnostics for troubleshooting. A future version may include optional Tuya integration.
+An ESP32-based home temperature monitor that reads DHT11 sensor data and publishes it to Apple HomeKit. Includes Wi-Fi provisioning via a captive portal, NTP-timestamped serial diagnostics, LED status indicators (slow blink = OK, fast blink = error), and pairing-code validation at startup.
 
 ## Features
 
@@ -117,7 +117,7 @@ On macOS with Homebrew PlatformIO, if `pio` still fails with Python module error
 
 - In Apple Home app, choose **Add Accessory**.
 - Use the pairing code from `HOMEKIT_SETUP_CODE` in your local `src/secrets.h`.
-- `HOMEKIT_SETUP_CODE` can be either `46637726` or the displayed form `466-37-726`.
+- `HOMEKIT_SETUP_CODE` can be 8 digits (e.g. `12345678`) or the dashed form (e.g. `123-45-678`).
 - The accessory name is set by `HOMEKIT_DEVICE_NAME`.
 - After first-boot Wi-Fi provisioning (see Setup step 5), the `HomeSpan-Setup` access point will not appear on subsequent boots.
 - To change Wi-Fi credentials later, erase flash with `pio run -t erase` and repeat the provisioning step.
